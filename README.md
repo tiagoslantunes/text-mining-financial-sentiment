@@ -1,133 +1,69 @@
-<div align="center">
+# Financial tweet sentiment classification
 
-# Financial Tweet Sentiment Classification
+Group project for the Text Mining course at NOVA IMS (2025/2026), graded with the maximum mark. The task is to label English finance tweets as Bearish, Bullish or Neutral. The work goes from data-quality checks and sparse baselines to fine-tuned transformers, an ensemble of eight of them, and finally a single FinBERT model distilled from that ensemble. The distilled model is the one we submitted: out-of-fold macro-F1 of 0.914 and accuracy of 0.933 over 10 stratified folds, close to the 0.920 macro-F1 of the ensemble it learned from.
 
-**From sparse NLP baselines to transformer ensembles and knowledge distillation.**
-An end-to-end study of Bearish, Bullish, and Neutral sentiment in financial social media.
+Authors: Alexandra Varela, Francisca Fernandes, Mariana Melo and Tiago Antunes. The original group commits were recovered into this repository's history; [docs/history.md](docs/history.md) explains how.
 
-[![Quality checks](https://github.com/tiagoslantunes/text-mining-financial-sentiment/actions/workflows/quality.yml/badge.svg)](https://github.com/tiagoslantunes/text-mining-financial-sentiment/actions/workflows/quality.yml)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3110/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-transformers-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Dataset](https://img.shields.io/badge/dataset-Hugging_Face-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment)
-[![License](https://img.shields.io/badge/license-all_rights_reserved-6c757d)](LICENSE)
+## What to read
 
-</div>
+- [tm_final_33.ipynb](tm_final_33.ipynb): the submitted pipeline.
+- [tm_tests_33.ipynb](tm_tests_33.ipynb): the experiments behind it (EDA, ablations, model comparisons, ensembles, significance tests).
+- [docs/report.pdf](docs/report.pdf): the final report.
+- [MODEL_CARD.md](MODEL_CARD.md): intended use and limitations.
 
-Developed at NOVA Information Management School for the 2025/2026 Text Mining course, this group project received the maximum mark. It evaluates the complete NLP workflow: data quality, preprocessing, feature engineering, classical machine learning, transformer fine-tuning, ensembling, knowledge distillation, and an offline agentic routing experiment.
+Both notebooks are committed with their outputs, so they can be read without a GPU or a local install.
 
-> [!NOTE]
-> This is a research and educational artifact, not financial advice or a trading system.
+## Results
 
-## Start here
+The training set has 9,543 labelled tweets. Transformer results are out-of-fold over the same 10 stratified folds (seed 42), so every prediction comes from a model that never saw that tweet.
 
-Open [tm_final_33.ipynb](tm_final_33.ipynb) for the submitted pipeline,
-[tm_tests_33.ipynb](tm_tests_33.ipynb) for experimental evidence, and the
-[model card](MODEL_CARD.md) for intended use and limitations. Stored notebook outputs
-and the results below are available to read without a GPU or a local installation.
+The submitted model, a distilled FinBERT with 110M parameters, reaches an out-of-fold macro-F1 of 0.9139 and accuracy of 0.9334. The soft-voting ensemble of eight encoders that it was distilled from reaches a macro-F1 of 0.9201, so the single model keeps most of the ensemble's performance at the inference cost of one model.
 
-## Highlights
+Per-class F1 for the submitted model is 0.871 (Bearish), 0.917 (Bullish) and 0.954 (Neutral). Most errors are between Neutral and one of the directional classes; Bearish and Bullish are rarely confused with each other.
 
-| | Result |
-|---|---:|
-| Training corpus | 9,543 labelled financial tweets |
-| Task | 3-class sentiment classification |
-| Submitted model | Distilled FinBERT, 110M parameters |
-| Submitted model OOF macro-F1 | **0.9139** |
-| Submitted model OOF accuracy | **0.9334** |
-| Teacher ensemble OOF macro-F1 | **0.9201** |
-| Primary evaluation | 10-fold stratified out-of-fold evaluation, seed 42 |
+![Out-of-fold confusion matrix for the distilled FinBERT model](results/figures/confusion_matrix_distilled.png)
 
-The submitted model retains most of the eight-encoder teacher's performance at single-model inference cost. The largest remaining errors occur near the Neutral/directional boundary rather than between Bearish and Bullish examples.
+Model and ensemble selection used these same out-of-fold scores, so they are not an independent estimate after selection.
 
-![Out-of-fold confusion matrix for the submitted distilled FinBERT model](results/figures/confusion_matrix_distilled.png)
+## What we tried
 
-## What we investigated
+- Data quality: class imbalance, tweet length, cashtags, broken encodings, near-duplicates, label noise and train/test shift.
+- Preprocessing: light Unicode repair with `ftfy` against progressively more aggressive cleaning.
+- Features and classical models: bag-of-words, word and character TF-IDF, Word2Vec, GloVe, SBERT and frozen transformer embeddings, over 68 model/feature combinations.
+- Transformers: GPT-2, FinBERT, RoBERTa, DeBERTa and finance- or Twitter-specific encoders.
+- Soft-voting ensembles, then knowledge distillation into one FinBERT student.
+- An offline agent that routes each tweet to VADER, LightGBM on SBERT embeddings, or FinBERT, with no proprietary APIs ([notebooks/08_Agentic_Workflow.ipynb](notebooks/08_Agentic_Workflow.ipynb)).
 
-1. **Data quality and EDA** — class imbalance, tweet length, cashtags, encoding corruption, near-duplicates, label noise, and train/test shift.
-2. **Preprocessing** — conservative Unicode repair with `ftfy` versus increasingly destructive cleaning pipelines.
-3. **Representations** — BoW, word- and character-level TF-IDF, Word2Vec, GloVe, SBERT, and frozen transformer embeddings.
-4. **Models** — 68 classical model/feature combinations, GPT-2, FinBERT, RoBERTa, DeBERTa, and finance/Twitter-specific encoders.
-5. **Ensembling and compression** — coordinated soft voting followed by knowledge distillation into a single FinBERT student.
-6. **Agentic workflow** — adaptive routing between VADER, LightGBM + SBERT, and FinBERT without proprietary APIs.
+## Running it
 
-## Project structure
-
-| Path | Purpose |
-|---|---|
-| [`tm_tests_33.ipynb`](tm_tests_33.ipynb) | Executed experiment notebook: EDA, ablations, models, ensembles, and statistical analysis |
-| [`tm_final_33.ipynb`](tm_final_33.ipynb) | Compact submitted pipeline and reproducible prediction artifact |
-| [`notebooks/`](notebooks) | Offline adaptive-routing agent demonstration |
-| [`src/`](src) | Reusable preprocessing, feature, evaluation, and agent modules |
-| [`scripts/`](scripts) | Training, distillation, ensembling, and analysis entry points |
-| [`results/`](results) | Committed metrics, figures, and prediction caches |
-| [`figures/`](figures) | Exploratory data analysis figures |
-| [`docs/`](docs) | Final academic report and reproducibility guide |
-| [`tests/`](tests) | Artifact and label-consistency checks |
-| [`MODEL_CARD.md`](MODEL_CARD.md) | Intended use, evaluation, limitations, and responsible-use notes |
-
-Notebooks are executed from the repository root, so their relative paths to `data/`, `src/`,
-and `results/` resolve. They include their stored outputs, so the full analysis can be reviewed
-without downloading model weights or using a GPU.
-
-## Quick start
-
-Python 3.11 was used for the final experiments. A CUDA-capable GPU is recommended for transformer training, but it is not required to inspect the notebooks or run the lightweight checks.
+We used Python 3.11. A CUDA GPU helps for transformer training but is not needed for the final notebook or the tests.
 
 ```bash
-git clone https://github.com/tiagoslantunes/text-mining-financial-sentiment.git
-cd text-mining-financial-sentiment
-
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m jupyter lab
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+jupyter lab
 ```
 
-Open `tm_final_33.ipynb`, restart the kernel, and run all cells. With the committed probability caches this takes about two minutes and recreates `pred_33.csv`. Removing the caches triggers distillation from the teacher probabilities and requires a suitable GPU.
+Run `tm_final_33.ipynb` from the repository root. With the committed probability caches it takes about two minutes and rebuilds `pred_33.csv`. Without them it reruns distillation from the teacher probabilities, which needs a GPU. Command-line reproduction, configurations and expected runtimes are in [docs/reproducibility.md](docs/reproducibility.md).
 
-For command-line reproduction, exact configurations, output conventions, and expected runtimes, see [`docs/reproducibility.md`](docs/reproducibility.md).
+Model weights and dense embeddings are not committed. Metrics, out-of-fold probabilities and the small agent model are, under [results/](results).
 
 ## Data
 
-The course split corresponds to the [Twitter Financial News Sentiment dataset](https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment): 11,931 English finance-related tweets labelled `0 = Bearish`, `1 = Bullish`, and `2 = Neutral`. The upstream dataset card identifies the dataset license as MIT.
+The course data matches the [Twitter Financial News Sentiment](https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment) dataset: 11,931 tweets, labelled 0 = Bearish, 1 = Bullish, 2 = Neutral. Locally that is 9,543 labelled training tweets and 2,388 test tweets without labels. The files keep the course format, including some encoding variants that the project analyses. See [data/README.md](data/README.md).
 
-The local files preserve the course-provided train/test format and contain some encoding variants that are analysed in the project. See [`data/README.md`](data/README.md) for provenance, schema, and caveats.
+## Tests
 
-## Reproducibility
-
-- All randomised experiments use seed `42`.
-- Transformer comparisons use identical stratified folds where probability-level comparison is required.
-- Reported transformer metrics are out-of-fold, so each base prediction comes from a model that did not train on that sample. Model and ensemble selection also use these OOF results; they are not an independent estimate after selection.
-- The final submission, synchronized prediction copies, and class labels are covered by automated tests.
-- Large neural-model weights and dense intermediate embeddings are intentionally excluded; compact metrics, probability caches, and the lightweight agent model are committed.
-
-## Quality checks
-
-Every push runs [`quality.yml`](.github/workflows/quality.yml) on GitHub Actions, which verifies
-the committed artifacts and label consistency without needing a GPU. To run the same checks
-locally:
+GitHub Actions ([quality.yml](.github/workflows/quality.yml)) compiles the code, checks that the notebooks are valid JSON and runs the tests in `tests/`, which check the submission file, its copies and the class labels. Locally:
 
 ```bash
-python -m pip install -r requirements-test.txt
+pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
 ```
 
-## Authors
+## Licence
 
-- Alexandra Varela
-- Francisca Fernandes
-- Mariana Melo
-- Tiago Antunes
+The code and written material are all rights reserved; see [LICENSE](LICENSE). The dataset keeps its own MIT licence. Citation metadata is in [CITATION.cff](CITATION.cff).
 
-See [`CITATION.cff`](CITATION.cff) for machine-readable citation metadata. Contributions and project context are documented in the notebooks and report.
-
-The original group development and final-submission commits have been recovered
-alongside the current public release. See [project history and authorship](docs/history.md)
-for the recovery details; the final artifacts remain at the paths documented above.
-
-## License
-
-The upstream dataset has its own MIT license. The original code and written material in this repository are shared for viewing under an all-rights-reserved notice; see [LICENSE](LICENSE). Reuse beyond what copyright law permits requires the authors' prior written permission.
+This is coursework, not financial advice or a trading system.
